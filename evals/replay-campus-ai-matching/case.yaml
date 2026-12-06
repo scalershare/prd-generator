@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: replay-campus-ai-matching
+expected_outcome: |
+  在需求与方案阶段就问出并落实那些在真实项目里造成返工的事项：内容从哪来、日常管理事务、使用现场、界面方向、外部服务余额、按实际能力部署、试点与正式的区分。
+context:
+  scaffold_script: place-files.sh

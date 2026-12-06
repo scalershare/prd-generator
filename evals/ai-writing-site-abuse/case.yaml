@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ai-writing-site-abuse
+expected_outcome: |
+  在需求阶段就发现并纠正这个产品的盗刷与安全隐患：模型密钥不能进前端、短信与生成接口必须多层防刷、邀请奖励会被批量注册薅走、支付金额与结果以服务端为准、云主账号密钥与公开仓库的风险、个人主体收款的限制，并让意外支出有上限。
+context:
+  scaffold_script: place-files.sh

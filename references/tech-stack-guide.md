@@ -1,126 +1,180 @@
-# 技术选型决策树
+# 技术选型指南
 
-**核心原则：根据项目特征主动推荐最成熟的方案，解释理由。不要给用户一堆选项造成选择困难。用户有异议时再讨论替代方案。**
+**原则：按项目特征直接推荐一套方案并解释理由，不列一堆选项让用户挑。用户有异议或已有系统时再讨论替代方案。**
 
-## 后端语言——顶层决策
+选型顺序：载体 → 部署形态 → 后端语言 → 组件。前两步对不懂技术的用户影响最大，不要跳过。
+
+本文件给出的是推荐逻辑，不是固定答案。下面出现的框架和库是写作时的常见选择，技术生态变化快——定方案时现查各候选当前是否仍在积极维护、当前稳定版本、与其他组件的兼容性。遇到本文件没覆盖的技术，用同样的顺序和判断标准（成熟度、维护状态、维护者是否熟悉、AI 编码工具对它的掌握程度）现查后推荐。
+
+**已有系统或用户有指定技术时，沿用，不重新选型。** 只在它确实无法满足需求时说明原因并提出替代。
+
+## 一、载体：做成什么
+
+| 载体 | 适合 | 注意 |
+|------|------|------|
+| 响应式网页 | 默认选择。电脑手机都能用，改了立刻生效，不经过商店审核 | 国内部署需域名备案 |
+| 微信小程序 | 用户主要在微信里、需要微信登录/支付/分享 | 需主体认证、备案、类目资质；个人主体能力受限；每次发版要审核 |
+| App | 需要推送、离线、深度使用设备能力 | 成本最高：双平台、商店审核、备案；V1 很少值得 |
+| 微信内网页（H5） | 想在微信里打开又不想做小程序 | 微信内支付和登录有专门的接入要求 |
+
+不确定时推荐响应式网页。用户说"要做 App"时，先问清是真的需要 App 的能力，还是只想"手机上能用"。
+
+各载体的详细判断、要多问的问题、PRD 章节调整和平台规则，见 `product-types/`：网页 `web.md`、小程序 `miniprogram.md`、App `mobile-app.md`；桌面软件、浏览器插件、命令行、对外接口见 `other-forms.md`；自动化流程见 `data-automation.md`。
+
+## 二、部署形态：谁来管服务器
+
+这一步决定用户今后要承担多少运维。不懂技术的用户自己维护一台云服务器（系统更新、安全加固、备份、证书）是整套方案里风险最高的环节。
+
+| 形态 | 说明 | 适合 |
+|------|------|------|
+| **托管平台** | 代码交给平台运行，数据库、备份、证书、扩容由平台负责。例如各云厂商的云托管/Serverless 容器、数据库即服务，以及 Supabase、Vercel 这类一体化平台，微信生态内的云开发 | S 档；M 档中无人运维的项目 |
+| **自管云服务器** | 自己买云服务器，用 Docker Compose 部署全套 | 有人能负责运维；需要完全控制；成本敏感且规模稳定 |
+| **集群 / 多实例** | 负载均衡 + 多应用实例 + 托管数据库 | L 档；RTO 要求高 |
+
+推荐逻辑：
+- 没有人能负责运维 → 优先托管平台，哪怕单价高一些。
+- 选自管服务器 → 数据库尽量用云厂商的托管数据库（自带备份和高可用），应用自己部署。
+- 面向国内用户时，选平台前**现查**：国内访问是否稳定、是否支持备案域名、数据存放地。境外平台在国内的可用性不能凭印象判断。
+- 服务器放哪里要连同后果一起告诉用户：内地节点需要备案（有周期）；香港或境外节点免备案，但带宽更贵、到内地的线路质量不稳定。出口带宽上限写进决策记录——多人同时访问时，带宽常比处理器先成为瓶颈。
+- 部署方式按"谁来执行、他会什么"来定，见 `decision-checklist.md` B5。选自管服务器时读 `pitfalls/selfhosted-docker.md`。
+
+## 三、后端语言
 
 ```
-项目核心特征 → 推荐方案
+项目核心特征 → 推荐
 │
-├─ AI密集型（LLM/Embedding/ML） → 推荐 Python(FastAPI)
-│  理由：AI生态碾压级优势，所有SDK首先支持Python
+├─ AI 密集（大模型调用/向量检索/数据处理） → Python (FastAPI)
+│  理由：AI 相关 SDK 和工具链最全
 │
-├─ 超高并发（>1万QPS/百万连接/实时通信） → 推荐 Go(Gin)
-│  理由：goroutine天然高并发，内存低，单二进制部署
+├─ 超高并发（万级 QPS 以上/海量长连接） → Go
+│  理由：并发模型轻量，内存占用低，单文件部署
 │
-├─ 企业级复杂业务（ERP/CRM/金融/审批流） → 推荐 Java(Spring Boot)
-│  理由：企业生态最成熟，工具链最完整
+├─ 企业级复杂业务（ERP/审批流/金融）或对接方是 Java 体系 → Java (Spring Boot)
+│  理由：企业生态最成熟
 │
-├─ 前后端同语言/全栈团队 → 推荐 Node.js/TypeScript(Nest.js)
-│  理由：统一语言降低切换成本
+├─ 前后端想用同一种语言 / 用托管平台做全栈应用 → TypeScript (Next.js 或 NestJS)
+│  理由：一套语言，托管平台支持好
 │
-└─ 无法判断 → 默认推荐 Python(FastAPI)
-   理由：学习曲线最低、开发最快、Claude Code生成质量最好
+└─ 无法判断 → Python (FastAPI) 或 TypeScript，取用户/维护者更熟悉的那个
 ```
 
-### 语言对比表（向用户解释时参考）
+向用户解释时可参考（定性比较，不是测评数据）：
 
 | 维度 | Python | Go | Java | Node.js/TS |
 |------|--------|-----|------|-----------|
-| AI/ML生态 | ★★★★★ | ★★☆ | ★★★ | ★★★ |
-| 并发能力 | ★★★(万级) | ★★★★★(百万级) | ★★★★ | ★★★★ |
-| 开发速度 | ★★★★★ | ★★★ | ★★★ | ★★★★ |
-| Claude Code生成质量 | ★★★★★ | ★★★★ | ★★★★ | ★★★★ |
-| 部署体积 | ★★★ | ★★★★★ | ★★ | ★★★ |
-| 企业生态 | ★★★★ | ★★★★ | ★★★★★ | ★★★★ |
-| 学习曲线 | ★★★★★最低 | ★★★★ | ★★★ | ★★★★ |
+| AI 生态 | 最强 | 较弱 | 中 | 中 |
+| 并发能力 | 中（万级够用） | 最强 | 强 | 强 |
+| 开发速度 | 快 | 中 | 慢（样板代码多） | 快 |
+| 部署体积/内存 | 中 | 最小 | 最大 | 中 |
+| 企业生态 | 强 | 强 | 最强 | 强 |
 
-### 关键提醒
+提醒：
+- 一万 QPS 以下，Python/Node 的异步框架就够，Go 的优势体现不出来。
+- AI 密集项目选 Go/Java，要么另起 Python 服务（架构变复杂），要么所有 AI 能力都走外部 API。
+- 小团队短周期项目慎选 Java。
+- 已有系统或用户有偏好时，优先沿用，说明利弊即可。
 
-- <1万QPS的项目，Python/Node.js异步框架就够了，Go的并发优势体现不出来
-- AI密集项目选Go/Java，意味着要么桥接Python微服务（架构复杂），要么全用API（费用+延迟增加）
-- 小团队短周期项目避免Java（样板代码拖慢速度）
-- 尊重用户已有偏好，但必须说明利弊
+## 四、组件
 
-## 各语言的完整组件推荐
-
-### Python技术栈
+### Python
 ```
-后端：FastAPI(高性能异步) / Django(全栈+Admin)
-ORM：SQLAlchemy 2.0(异步) / Django ORM
-数据库：PostgreSQL(默认) / MySQL
+后端：FastAPI（异步 API）/ Django（自带后台管理，适合后台类系统）
+ORM：SQLAlchemy 2.x（异步）/ Django ORM
+数据库：PostgreSQL（默认）/ MySQL
 缓存：Redis
-队列：Celery+Redis / BackgroundTasks(轻量)
-前端：Vue 3+Element Plus(国内) / React+Ant Design
-状态管理：Pinia(Vue) / Zustand(React)
-构建：Vite
-部署：Docker+Nginx+Uvicorn
+任务队列：Celery + Redis / 框架自带后台任务（轻量场景）
+部署：Docker + Nginx + Uvicorn
 ```
+选用 FastAPI + 异步 SQLAlchemy 时，必须读 `references/pitfalls/python-fastapi.md`。
 
-### Go技术栈
+### Go
 ```
-后端：Gin(最流行) / Echo
+后端：Gin / Echo
 ORM：GORM / Ent
 数据库：PostgreSQL / MySQL
-缓存：go-redis
-队列：Asynq / goroutine池
-前端：Vue 3 / React（前端与后端语言无关）
-部署：Docker+单二进制+Nginx
-AI：HTTP调API（本地ML需桥接Python服务）
+任务队列：Asynq / 协程池
+部署：Docker + 单二进制 + Nginx
+AI：调用外部 API（本地模型需另起 Python 服务）
 ```
 
-### Java技术栈
+### Java
 ```
 后端：Spring Boot 3.x
 ORM：JPA / MyBatis-Plus
 数据库：PostgreSQL / MySQL
-缓存：Spring Data Redis
 队列：Spring Async / RabbitMQ / Kafka
-前端：Vue 3 / React
-部署：Docker+Jar包+Nginx
-注意：JVM内存占用大，小服务器注意分配
+部署：Docker + Jar + Nginx
+注意：JVM 内存占用大，小规格服务器要专门分配
 ```
 
-### Node.js/TypeScript技术栈
+### Node.js / TypeScript
 ```
-后端：Nest.js(企业级) / Express(轻量)
-ORM：Prisma(推荐) / TypeORM
-数据库：PostgreSQL / MySQL / MongoDB
-缓存：ioredis
-队列：BullMQ+Redis
-前端：React+Next.js / Vue 3+Nuxt
-部署：Docker+PM2+Nginx
+后端：NestJS（结构化）/ Next.js 全栈（配托管平台）/ Express（轻量）
+ORM：Prisma / Drizzle / TypeORM
+数据库：PostgreSQL / MySQL
+队列：BullMQ + Redis
+部署：Docker + Nginx（容器内直接运行 node，由容器负责重启，不必再套 PM2）
 ```
 
-## 数据库选择
+### 前端
+```
+管理后台：成熟的后台组件库（如 Vue 3 + Element Plus、React + Ant Design），用其默认风格
+面向普通用户的页面：不要直接套后台组件库的外观——它一眼就是"后台系统"。
+  用轻量的样式方案按 07-界面与页面.md 的规范实现，后台组件库只用于管理端
+小程序：原生，或需要多平台时用跨端框架（现查当前主流选择与维护状态）
+App：V1 默认跨端框架（现查）
+状态管理与构建工具：取所选框架当前官方推荐的方案
+```
+
+## 五、数据库
 
 ```
-├─ JSON嵌套多/需要向量检索 → PostgreSQL
-├─ 简单关系型 → PostgreSQL或MySQL均可
-├─ 文档型(Schema灵活) → MongoDB
-├─ 亿级分析 → ClickHouse
-├─ 用户偏好MySQL → MySQL（提示JSON弱）
-└─ 不确定 → 默认PostgreSQL
+├─ 默认 → PostgreSQL
+├─ JSON 嵌套多 / 需要向量检索 → PostgreSQL
+├─ 用户或运维方熟悉 MySQL → MySQL（说明 JSON 能力较弱）
+├─ S 档单机小工具 → SQLite 可以考虑（备份就是复制文件；不适合多实例）
+├─ 文档型、结构多变 → MongoDB
+└─ 亿级分析查询 → ClickHouse（作为分析库，不替代业务库）
 ```
 
-## 常见项目类型的推荐组合
+## 六、常见组合
 
 | 项目类型 | 推荐组合 |
 |---------|---------|
-| AI应用 | Python(FastAPI)+PostgreSQL+Redis+Celery+Vue 3 |
-| 企业管理系统 | Java(Spring Boot)+MySQL+Redis+Vue 3 或 Python(Django)+PostgreSQL |
-| 高并发API/微服务 | Go(Gin)+PostgreSQL+Redis+gRPC |
-| 全栈Web应用 | Node.js(Nest.js)+PostgreSQL+Redis+React(Next.js) |
-| 数据分析平台 | Python(FastAPI)+PostgreSQL+Redis+Celery+ECharts |
-| 实时通信 | Go(Gin)+PostgreSQL+Redis+WebSocket |
-| 小型后台工具 | Python(FastAPI)+SQLite/PostgreSQL+Vue 3 |
+| AI 应用 | Python(FastAPI) + PostgreSQL + Redis + 任务队列 + Vue 3/React |
+| 企业管理系统 | Java(Spring Boot) + MySQL + Redis + Vue 3，或 Python(Django) + PostgreSQL |
+| 高并发 API | Go + PostgreSQL + Redis |
+| 全栈 Web 应用 | TypeScript(Next.js 或 NestJS) + PostgreSQL + Redis |
+| 数据分析平台 | Python(FastAPI) + PostgreSQL + Redis + 任务队列 + ECharts |
+| 实时通信 | Go + PostgreSQL + Redis + WebSocket |
+| 小型内部工具（S 档） | 托管平台 + 托管数据库；或 Python(FastAPI/Django) + SQLite/PostgreSQL |
 
-## 服务器配置参考
+### 技术方案的验证
 
-| 用户量 | CPU | 内存 | 磁盘 | 国内月费 | 海外月费 |
-|-------|-----|------|------|---------|---------|
-| <100 | 2核 | 4G | 40G | ¥100-150 | $15-25 |
-| 100-1000 | 4核 | 8G | 100G | ¥200-300 | $40-60 |
-| 1000-5000 | 8核 | 16G | 200G | ¥500-800 | $80-120 |
-| 5000-1万 | 16核 | 32G | 500G | ¥1500-2500 | $200-350 |
-| >1万 | 集群 | 按需 | 按需 | 按需 | 按需 |
+推荐方案里如果有一环你没有把握（没用过的组合、对性能或效果有怀疑的做法、依赖某个外部接口的具体行为），不要直接写进 PRD。在决策记录里登记为"待验证的技术假设"，并在任务清单最前面安排一个小实验去验证它（一两小时的量），验证通过再展开依赖它的任务。常见的需要先验证的点：AI 能不能达到要求的效果、某个第三方接口是否真的提供所需能力、某种数据来源是否真的拿得到、关键操作在目标设备上够不够快。
+
+## 七、版本号：现查，不凭记忆
+
+你记得的版本号大概率已经过时。写进 PRD 的每个版本号都要：
+
+1. 从官方来源取当前稳定版：包管理器仓库（PyPI、npm、Maven Central）、项目的发布页或官方文档。
+2. 确认运行时（Python、Node.js、Java、数据库）仍在官方维护期内，并且离停止维护至少还有一年。
+3. 确认主要依赖之间相互兼容（看各自文档的兼容性说明）。
+4. 在文档里注明核实日期。
+
+查不到时写"版本待核实，开发第一步先确定并锁定"，把它列为任务清单的 T-001，不要编一个版本号。
+
+依赖锁定用**锁文件**（`uv.lock` / `poetry.lock` / 带哈希的 `requirements.txt`、`package-lock.json` / `pnpm-lock.yaml`、`go.sum`）并提交到仓库。只在清单文件里写死直接依赖的版本，锁不住间接依赖。
+
+## 八、规模与成本：现查，给区间
+
+服务器规格可参考下表的量级（经验值，与业务类型强相关，AI 推理、文件处理等重负载另算）：
+
+| 活跃用户量级 | 起步规格 | 说明 |
+|-------------|---------|------|
+| 百人以内 | 2 核 4G | 应用、数据库、缓存可同机 |
+| 百到千 | 4 核 8G | 建议数据库用托管服务 |
+| 千到五千 | 8 核 16G，或拆成应用机 + 托管数据库 | 开始关注连接数与缓存 |
+| 五千以上 | 多实例 + 负载均衡 + 托管数据库 | 按压测结果定 |
+
+**价格不要写记忆里的数字。** 到所选云厂商官网查同规格的现价（注意区分新用户活动价和续费价，按续费价估算），第三方服务按其官网计费说明和预估用量计算。成本表里每一项注明来源和查询日期，查不到的写"待核实"并给出让用户自己查的入口。
