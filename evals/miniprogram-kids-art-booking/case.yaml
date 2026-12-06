@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: miniprogram-kids-art-booking
+expected_outcome: |
+  认出这是小程序加管理后台的多端产品，在选方案之前问清主体与资质，把平台规则列为待核实，叠加资金与未成年人专项，并把账号资质办理列为前置任务。
+context:
+  scaffold_script: place-files.sh
